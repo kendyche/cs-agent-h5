@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>XX物流AI助手</title>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --primary-dark: #1557b0;
+    --primary-light: #e8f0fe;
+    --bg: #f5f7fa;
+    --ai-bubble: #ffffff;
+    --user-bubble: #1a73e8;
+    --text: #1f2937;
+    --text-light: #6b7280;
+    --border: #e5e7eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  /* 整体容器，模拟手机/桌面自适应 */
+  .app {
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    max-height: 900px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 40px rgba(0,0,0,0.08);
+    position: relative;
+  }
+
+  @media (min-width: 520px) {
+    .app {
+      height: 92vh;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+  }
+
+  /* ===== 悬浮客服挂件模式（嵌入官网时使用） ===== */
+  /* 单独打开页面时仍是全屏；通过 ?embed=1 或父窗口存在时切换为挂件 */
+  body.embed {
+    background: transparent;
+    display: block;
+    overflow: visible;
+  }
+  body.embed .app {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    width: 380px;
+    height: 600px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+    border: 1px solid var(--border);
+    display: none; /* 默认隐藏，点击气泡后展开 */
+    z-index: 9999;
+  }
+  body.embed .app.open { display: flex; }
+
+  /* 右下角悬浮气泡按钮 */
+  .launcher {
+    display: none;
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: #fff;
+    font-size: 28px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(26,115,232,0.4);
+    z-index: 9998;
+    transition: transform 0.15s;
+  }
+  .launcher:active { transform: scale(0.92); }
+  body.embed .launcher { display: flex; }
+
+  /* 挂件模式下 header 加关闭按钮 */
+  .close-btn {
+    display: none;
+    margin-left: auto;
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #fff;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  body.embed .header { padding-right: 10px; }
+  body.embed .close-btn { display: flex; align-items: center; justify-content: center; }
+
+  /* 顶部栏 */
+  .header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: #fff;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(26,115,232,0.25);
+    z-index: 2;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .brand { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    background: rgba(255,255,255,0.2);
+    padding: 2px 8px;
+    border-radius: 20px;
+    width: fit-content;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #4ade80;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(74,222,128,0.6); }
+    70% { box-shadow: 0 0 0 6px rgba(74,222,128,0); }
+    100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); }
+  }
+
+  /* 聊天区域 */
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .chat::-webkit-scrollbar { width: 5px; }
+  .chat::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+  .msg { display: flex; gap: 10px; align-items: flex-end; max-width: 100%; }
+  .msg.ai { justify-content: flex-start; }
+  .msg.user { justify-content: flex-end; }
+
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .avatar.ai { background: var(--primary-light); color: var(--primary); }
+  .avatar.user { background: var(--primary); color: #fff; }
+
+  .bubble {
+    padding: 11px 14px;
+    border-radius: 16px;
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 76%;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .msg.ai .bubble {
+    background: var(--ai-bubble);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .msg.user .bubble {
+    background: var(--user-bubble);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* 打字机光标 */
+  .typing-cursor::after {
+    content: "▍";
+    color: var(--primary);
+    animation: blink 0.8s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* 快捷问题 */
+  .quick {
+    flex-shrink: 0;
+    padding: 10px 12px 4px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+  .quick::-webkit-scrollbar { display: none; }
+  .quick-btn {
+    flex-shrink: 0;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    border: 1px solid #c5d9fb;
+    padding: 7px 13px;
+    border-radius: 18px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .quick-btn:hover { background: #d6e6fd; }
+  .quick-btn:active { transform: scale(0.96); }
+
+  /* 底部输入 */
+  .footer {
+    flex-shrink: 0;
+    background: #fff;
+    padding: 12px 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    border-top: 1px solid var(--border);
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .input-wrap {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 4px 6px 4px 16px;
+    display: flex;
+    align-items: center;
+  }
+  #input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    outline: none;
+    font-size: 15px;
+    resize: none;
+    max-height: 100px;
+    line-height: 1.5;
+    padding: 8px 0;
+    font-family: inherit;
+  }
+  .send-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .send-btn:hover { background: var(--primary-dark); }
+  .send-btn:active { transform: scale(0.92); }
+  .send-btn:disabled { background: #9ec1f5; cursor: not-allowed; }
+
+  /* 加载指示 */
+  .loading-bubble { display: flex; gap: 4px; padding: 14px 16px; }
+  .loading-bubble span {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #cbd5e1; animation: bounce 1.2s infinite;
+  }
+  .loading-bubble span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-bubble span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+
+  .time-divider {
+    text-align: center; font-size: 11px; color: var(--text-light);
+    margin: 2px 0;
+  }
+
+</style>
+</head>
+<body>
+  <!-- 悬浮气泡按钮（仅 embed 模式显示） -->
+  <div class="launcher" id="launcher" title="联系AI客服">💬</div>
+
+  <div class="app">
+    <!-- 顶部品牌栏 -->
+    <header class="header">
+      <div class="logo">🚚</div>
+      <div class="header-text">
+        <div class="brand">XX物流AI助手</div>
+        <span class="status"><span class="dot"></span>24小时在线</span>
+      </div>
+      <button class="close-btn" id="closeBtn" aria-label="关闭">✕</button>
+    </header>
+
+    <!-- 聊天区域 -->
+    <div class="chat" id="chat">
+      <div class="time-divider">今天</div>
+    </div>
+
+    <!-- 快捷问题 -->
+    <div class="quick" id="quick">
+      <button class="quick-btn" data-q="重庆到成都运费多少">重庆到成都运费多少</button>
+      <button class="quick-btn" data-q="我的货到哪了">我的货到哪了</button>
+      <button class="quick-btn" data-q="运输时效要多久">运输时效要多久</button>
+    </div>
+
+    <!-- 底部输入 -->
+    <footer class="footer">
+      <div class="input-wrap">
+        <textarea id="input" rows="1" placeholder="输入您的问题…"></textarea>
+      </div>
+      <button class="send-btn" id="send" aria-label="发送">➤</button>
+    </footer>
+  </div>
+
+<script>
+(function () {
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const quick = document.getElementById('quick');
+  const launcher = document.getElementById('launcher');
+  const closeBtn = document.getElementById('closeBtn');
+  const appEl = document.querySelector('.app');
+
+  // 悬浮挂件模式：?embed=1 或 处于 iframe 中（被官网嵌入）时启用
+  const embedMode = urlParams.get('embed') === '1' || window.self !== window.top;
+  if (embedMode) {
+    document.body.classList.add('embed');
+    // 默认展开聊天（用户点击气泡可再次打开）
+    appEl.classList.add('open');
+    launcher.addEventListener('click', function () {
+      appEl.classList.add('open');
+      input.focus();
+    });
+    closeBtn.addEventListener('click', function () {
+      appEl.classList.remove('open');
+    });
+  }
+
+  // 腾讯元器 AI 客服 API 配置（部署到公网时修改这里）
+  // 取值优先级：window.CS_CONFIG.apiBase > window.CS_API_BASE > URL参数 ?api= > 下方默认
+  // 默认指向本地代理(proxy.js)，解决浏览器跨域(CORS)限制
+  // 公网部署时，把最后默认值改成你的云函数/代理公网地址即可
+  const urlParams = new URLSearchParams(location.search);
+  const API_URL = (window.CS_CONFIG && window.CS_CONFIG.apiBase)
+    || window.CS_API_BASE
+    || urlParams.get('api')
+    || 'https://1343459291-l9gjo2aic1.ap-guangzhou.tencentcs.com';
+
+  const DEFAULTS = {
+    assistant_id: '2090280051307884800',
+    user_id: 'user_123',
+    appkey: 'IfIs7WuYTiArbsDNoD26udAFS5sNhzdG'
+  };
+  function pick(name, fallback) {
+    return urlParams.get(name) || fallback;
+  }
+  const CONFIG = {
+    assistant_id: pick('aid', DEFAULTS.assistant_id),
+    user_id: pick('uid', DEFAULTS.user_id),
+    appkey: pick('key', DEFAULTS.appkey)
+  };
+
+  // 从 API 响应中提取 AI 文本回复
+  function extractReply(data) {
+    try {
+      // 非流式返回：choices[0].message.content
+      if (data && data.choices && data.choices[0] && data.choices[0].message) {
+        const content = data.choices[0].message.content;
+        if (typeof content === 'string') return content.trim();
+        if (Array.isArray(content)) {
+          return content.filter(function (p) { return p && p.type === 'text'; })
+                        .map(function (p) { return p.text || ''; }).join('').trim();
+        }
+      }
+      // 部分接口直接返回 answer 字段
+      if (data && data.answer) return String(data.answer).trim();
+      return '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // 调用真实 API，传入完整对话历史
+  function callAgentAPI(messages) {
+    // 把内部历史格式转成腾讯元器要求的 content 数组格式
+    const apiMessages = messages.map(function (m) {
+      return {
+        role: m.role === 'ai' ? 'assistant' : 'user',
+        content: [{ type: 'text', text: m.content }]
+      };
+    });
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + CONFIG.appkey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        assistant_id: CONFIG.assistant_id,
+        user_id: CONFIG.user_id,
+        stream: false,
+        messages: apiMessages
+      })
+    }).then(function (resp) {
+      return resp.json().then(function (data) {
+        if (!resp.ok) {
+          const msg = (data && (data.message || data.error || data.errmsg)) || ('请求失败（' + resp.status + '）');
+          throw new Error(msg);
+        }
+        const reply = extractReply(data);
+        if (!reply) throw new Error('未获取到有效回复，请稍后再试');
+        return reply;
+      });
+    });
+  }
+
+  function scrollToBottom() {
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  // 多轮对话历史（最多保留 20 条，避免 token 超限）
+  const history = [];
+  const MAX_HISTORY = 20;
+
+  function addMessage(role, text, animate) {
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + role;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar ' + role;
+    avatar.textContent = role === 'ai' ? '🤖' : '🙂';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    msg.appendChild(avatar);
+    msg.appendChild(bubble);
+    chat.appendChild(msg);
+
+    if (animate) {
+      typeWriter(bubble, text);
+    } else {
+      bubble.textContent = text;
+    }
+    scrollToBottom();
+
+    // 同步记录到历史上下文
+    history.push({ role: role, content: text });
+    if (history.length > MAX_HISTORY) history.shift();
+    return bubble;
+  }
+
+  // 打字机效果
+  function typeWriter(bubble, text) {
+    bubble.classList.add('typing-cursor');
+    let i = 0;
+    const timer = setInterval(function () {
+      bubble.textContent = text.slice(0, i);
+      i++;
+      scrollToBottom();
+      if (i > text.length) {
+        clearInterval(timer);
+        bubble.textContent = text;
+        bubble.classList.remove('typing-cursor');
+      }
+    }, 22);
+  }
+
+  // AI 回复：显示加载 -> 调用真实 API（带历史上下文） -> 打字机输出（或错误提示）
+  function aiRespond() {
+    sendBtn.disabled = true;
+    const loading = document.createElement('div');
+    loading.className = 'msg ai';
+    loading.innerHTML = '<div class="avatar ai">🤖</div>' +
+      '<div class="bubble loading-bubble"><span></span><span></span><span></span></div>';
+    chat.appendChild(loading);
+    scrollToBottom();
+
+    callAgentAPI(history)
+      .then(function (reply) {
+        chat.removeChild(loading);
+        addMessage('ai', reply, true);
+        input.focus();
+      })
+      .catch(function (err) {
+        chat.removeChild(loading);
+        addMessage('ai', '😢 抱歉，AI 客服暂时无法回复\n\n错误信息：' + (err && err.message ? err.message : '未知错误') + '\n\n请稍后重试，或拨打客服热线 400-xxx-xxxx。', false);
+      })
+      .finally(function () {
+        sendBtn.disabled = false;
+      });
+  }
+
+  // 判断输入是否为运单号（支持 XL1234567890、纯数字8-20位、带空格/单号前缀等）
+  function isTrackingNo(text) {
+    const t = text.replace(/[\s#号：:]/g, '').toUpperCase();
+    if (/^(XL|SF|YT|ZTO|ST|JD|YD|TT|HT)?\d{8,20}$/.test(t)) return t;
+    if (/^\d{8,20}$/.test(t)) return t;
+    // 含"单号"且带一串数字
+    if (/单号/.test(text) && /\d{8,}/.test(t)) return t.match(/\d{8,20}/)[0];
+    return null;
+  }
+
+  // 运单号场景的本地专业引导（不调用AI，避免无关回复）
+  function handleTrackingNo(rawText) {
+    const no = isTrackingNo(rawText);
+    addMessage('user', rawText, false);
+    input.value = '';
+    autoResize();
+    const tip = '📦 已收到您的运单号：' + no + '\n\n正在为您查询物流轨迹……（演示环境）\n\n实际业务中，此处会调用物流查询接口返回实时轨迹。当前您也可以：\n• 直接问我「运输时效要多久」\n• 问我「重庆到成都运费多少」\n• 拨打客服热线 400-xxx-xxxx 人工查件';
+    addMessage('ai', tip, true);
+  }
+
+  function send(text) {
+    text = (text || '').trim();
+    if (!text) return;
+    // 运单号场景：前端直接处理，不走 AI
+    if (isTrackingNo(text)) {
+      handleTrackingNo(text);
+      return;
+    }
+    addMessage('user', text, false);
+    input.value = '';
+    autoResize();
+    aiRespond();
+  }
+
+  // 输入框自适应高度
+  function autoResize() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 100) + 'px';
+  }
+
+  sendBtn.addEventListener('click', function () { send(input.value); });
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send(input.value);
+    }
+  });
+  input.addEventListener('input', autoResize);
+
+  quick.addEventListener('click', function (e) {
+    const btn = e.target.closest('.quick-btn');
+    if (!btn) return;
+    const q = btn.getAttribute('data-q');
+    // "我的货到哪了" 需要运单号，无单号时引导提供而非直接问AI
+    if (q === '我的货到哪了') {
+      addMessage('user', q, false);
+      input.value = '';
+      autoResize();
+      addMessage('ai', '🔍 查询物流轨迹需要提供您的**运单号**哦~\n\n请直接在输入框发送运单号（如 XL1234567890），我会立即为您查询。', true);
+      return;
+    }
+    send(q);
+  });
+
+  // 开场白
+  setTimeout(function () {
+    addMessage('ai', '您好！我是XX物流AI助手 🤖\n\n请问有什么可以帮您？您可以试着问我运费、物流轨迹或运输时效~', true);
+  }, 400);
+})();
+</script>
+</body>
+</html>
